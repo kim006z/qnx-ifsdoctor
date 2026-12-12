@@ -51,6 +51,22 @@ ROLE_ORDER = [
     "dhcp", "network-app", "mount", "service", "waitfor", "reopen",
 ]
 
+#: Lanes keep the dependency graph readable: arrows mostly stay inside a lane
+#: or step across to the next one, instead of swooping down the whole canvas.
+LANES = [
+    ("boot", {"startup", "kernel"}),
+    ("drivers", {"serial-driver", "storage-driver"}),
+    ("network", {"network-stack", "dhcp", "network-app"}),
+    ("system", {"mount", "service", "waitfor", "reopen"}),
+]
+
+
+def _lane_of(role: str) -> int:
+    for index, (_name, roles) in enumerate(LANES):
+        if role in roles:
+            return index
+    return len(LANES) - 1
+
 
 def _e(value: object) -> str:
     return html.escape(str(value), quote=True)
@@ -120,19 +136,14 @@ def _graph(report: Report) -> str:
     if not steps:
         return '<p class="muted">Nothing to draw: the script has no services.</p>'
 
-    roles_used = []
-    for step in steps:
-        if step.role not in roles_used:
-            roles_used.append(step.role)
-    roles_used.sort(key=lambda role: ROLE_ORDER.index(role) if role in ROLE_ORDER else 99)
-
-    width = max(720, 120 + len(steps) * 132)
-    height = 60 + len(roles_used) * 62
-    row_of = {role: index for index, role in enumerate(roles_used)}
+    lanes_used = sorted({_lane_of(step.role) for step in steps})
+    width = max(760, 120 + len(steps) * 132)
+    height = 46 + len(lanes_used) * 74
+    row_of = {lane: index for index, lane in enumerate(lanes_used)}
     pos: Dict[int, Tuple[float, float]] = {}
     for index, step in enumerate(steps):
-        x = 80 + index * ((width - 160) / max(1, len(steps) - 1))
-        y = 52 + row_of[step.role] * 62
+        x = 90 + index * ((width - 180) / max(1, len(steps) - 1))
+        y = 46 + row_of[_lane_of(step.role)] * 74
         pos[step.index] = (x, y)
 
     error_lines = {issue.line for issue in report.errors}
@@ -142,9 +153,9 @@ def _graph(report: Report) -> str:
         '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
         'orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8f8a82"/></marker></defs>',
     ]
-    for index, role in enumerate(roles_used):
-        y = 52 + index * 62
-        parts.append(f'<text x="14" y="{y + 4}" class="role">{_e(ROLE_LABEL.get(role, role))}</text>')
+    for lane in lanes_used:
+        y = 46 + row_of[lane] * 74
+        parts.append(f'<text x="12" y="{y + 4}" class="role">{_e(LANES[lane][0])}</text>')
 
     for step in steps:
         for provider in step.depends_on:

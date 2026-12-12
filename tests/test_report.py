@@ -50,7 +50,9 @@ class StructureTest(unittest.TestCase):
         graph = self.html.split("Service dependencies", 1)[1].split("What is in the image", 1)[0]
         self.assertIn("<svg", graph)
         self.assertIn("marker-end", graph)
-        self.assertIn("storage driver", graph)
+        for lane in ("drivers", "network", "system"):
+            self.assertIn(lane, graph)
+        self.assertIn("devb-eide", graph)
 
     def test_sizes_come_from_the_root_directory(self):
         self.assertIn("largest entries", self.html)
