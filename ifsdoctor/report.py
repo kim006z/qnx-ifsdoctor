@@ -137,12 +137,12 @@ def _graph(report: Report) -> str:
         return '<p class="muted">Nothing to draw: the script has no services.</p>'
 
     lanes_used = sorted({_lane_of(step.role) for step in steps})
-    width = max(760, 120 + len(steps) * 132)
+    width = max(820, 220 + len(steps) * 132)
     height = 46 + len(lanes_used) * 74
     row_of = {lane: index for index, lane in enumerate(lanes_used)}
     pos: Dict[int, Tuple[float, float]] = {}
     for index, step in enumerate(steps):
-        x = 90 + index * ((width - 180) / max(1, len(steps) - 1))
+        x = 160 + index * ((width - 240) / max(1, len(steps) - 1))
         y = 46 + row_of[_lane_of(step.role)] * 74
         pos[step.index] = (x, y)
 
