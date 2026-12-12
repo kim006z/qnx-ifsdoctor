@@ -80,6 +80,7 @@ def _parse_entry(rest: str, attributes: Attributes, line_no: int, section_name: 
 def parse(text: str, path: str = "<string>") -> Buildfile:
     """Parse buildfile text into a Buildfile.  Never raises."""
     build = Buildfile(path=path)
+    build.lines = text.splitlines()
     current: Optional[Section] = None
     pending_attributes: Optional[Attributes] = None
 

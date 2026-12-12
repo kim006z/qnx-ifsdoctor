@@ -1,0 +1,8 @@
+- id: ifsdoctor
+  name: ifsdoctor (QNX mkifs buildfiles)
+  description: Static review of QNX boot image buildfiles before a boot cycle is spent
+  entry: ifsdoctor
+  language: python
+  files: '(^|/)\.?[^/]*\.build$'
+  pass_filenames: true
+  require_serial: false

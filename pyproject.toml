@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ifsdoctor"
+version = "0.4.0"
+description = "Static review of QNX 8.0 boot image buildfiles: image contents, boot-script order and service dependencies"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Junghyun Kim" }]
+keywords = ["qnx", "mkifs", "boot", "linter", "embedded"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: System :: Operating System Kernels",
+]
+
+[project.scripts]
+ifsdoctor = "ifsdoctor.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/kim006z/qnx-ifsdoctor"
+
+[tool.setuptools.packages.find]
+include = ["ifsdoctor*"]

@@ -1,5 +1,12 @@
 # A deliberately broken image, kept as a fixture: every finding here is one
 # that costs a boot cycle on real hardware if mkifs is allowed to build it.
+#
+# Three failure families are on purpose:
+#   * structure  — no startup first, a duplicate entry, a relative symlink
+#   * image      — a missing source, no libc, a script that names a program in
+#                  the image but nothing behind it
+#   * boot order — dhcpcd before the network stack, a mount with no waitfor,
+#                  a mount point the image never creates
 
 [virtual=x86_64,raw] .bootstrap = {
     procnto-smp-instr
@@ -8,7 +15,16 @@
 [+script] .script = {
     devc-ser8250 -u1 0x3f8,4
     reopen /dev/ser1
-    io-pkt-v6-hc -d e1000
+
+    # dhcpcd is started before anything provides /dev/socket
+    dhcpcd
+
+    # io-sock -m phy gives the stack, but no interface driver
+    io-sock -m phy
+
+    devb-eide blk
+    mount -T io-blk /dev/hd0t179 /data
+
     /proc/boot/gatewayd
 }
 
@@ -21,3 +37,6 @@
 [perms=0755] /proc/boot/gatewayd = build/gatewayd.old
 
 devc-ser8250
+devb-eide
+io-sock
+mount

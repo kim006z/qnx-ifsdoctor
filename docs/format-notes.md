@@ -19,6 +19,31 @@ image format itself.
   stripped, because `#` can appear inside a path.
 - **Duplicate paths, missing sources, symlink targets, program availability, permissions syntax and
   total data size** — see the rule table in the README.
+- **Boot script order.** Every executable line of a script section becomes a step with a *role*, a
+  list of *capabilities provided*, a list of *capabilities required*, and (for `waitfor`, `reopen`
+  and `mount`) a target path. The analyser walks the steps once, in order, and reports the first
+  consumer of a capability nothing has provided yet. That is what makes `dhcpcd` before `io-sock`
+  or a mount before `devb-*` a finding rather than a hunch.
+
+## The boot capability model
+
+| Role | Recognised by | Provides | Requires |
+| --- | --- | --- | --- |
+| `startup` | `startup-*` | — | — |
+| `kernel` | `procnto*` | — | — |
+| `serial-driver` | `devc-ser*`, `devc-pl011`, `devc-8250` | serial device (`/dev/ser*`) | — |
+| `storage-driver` | `devb-eide`, `devb-sdmmc`, `devb-umass`, `devb-nvme`, `devb-ahci`, `devb-ram`, `devb-loop`, `devb-virtio` | storage + `/dev/…` from `automount=` | — |
+| `network-stack` | `io-sock`, `io-pkt-*` | network stack; interface when started with `-d` | — |
+| `dhcp` | `dhcpcd` | — | network stack, interface |
+| `network-app` | `dhcpcd` read-only peers: `ifconfig`, `ntpd`, `sshd`, `inetd`, `ping`, `route`, … | — | network stack |
+| `mount` | `mount`, `fs-nfs3`, `fs-cifs`, `fs-qnx6`, … | — | storage |
+| `waitfor` | `waitfor <path>` | — | the path is expected from an earlier driver |
+| `reopen` | `reopen /dev/ser*` | — | serial device |
+
+A driver's device nodes come from its arguments: `/dev/...` tokens, or the device part of
+`automount=hd0t179:/:qnx6`. A driver with none of those is assumed to publish `/dev/hd0` / `/dev/ser1`
+so that the common case does not produce noise; the message for a suspicious `waitfor` says "nothing
+in this image creates it", which is literally what the tool knows.
 
 ## Not modelled (on purpose)
 
@@ -29,10 +54,11 @@ image format itself.
   know whether it exists, so it says nothing rather than guessing.
 - **The image format itself** (IFS headers, compression, startup signatures, the `.altattr` block).
   ifsdoctor never produces a binary; it reviews the buildfile.
-- **Boot script semantics.** The tool checks that a program the script runs exists in the image. It
-  does not simulate the script, so it cannot tell you that `reopen /dev/ser1` came before the driver
-  that creates `/dev/ser1`. That is a real class of bug and a natural next rule; it needs a model of
-  which driver creates which node.
+- **Boot script simulation.** The tool orders the script and tracks the capabilities listed below.
+  It does not execute it, expand conditionals (`if`/`while` bodies are read as straight-line code),
+  or know what a custom driver creates. `waitfor` is treated as a consumer, never as a provider.
+- **Timing.** Step durations are a table of order-of-magnitude estimates by step type. They are not
+  measured and are only used to make the order legible.
 - **`[ditto]` contents.** A `[ditto]` entry is reported as a directory and contributes no size.
 - **Runtime behaviour on QNX.** Whether a program actually starts, which is what a serial console
   tells you.
@@ -49,9 +75,14 @@ image format itself.
   would run `mkifs` from. Only relative paths that contain a directory part are checked; bare names
   and absolute paths are left to the SDP search path.
 
+- **Boot capabilities** assume the program families in the table above. A BSP with a differently
+  named network stack (`io-pkt-v4-hc` is included; a vendor fork is not) will not be recognised, and
+  the tool will stay quiet rather than guess. Adding a name is a one-line change in `boot.py`.
+
 ## Known gaps worth a follow-up
 
-1. Script ordering versus device nodes (see above).
-2. `mkifs` include files (`$MKIFS`-style) are not followed.
-3. A rule for "entry has `perms=0644` but is a program" — needs the source file to know, so it would
+1. `mkifs` include files (`$MKIFS`-style) are not followed.
+2. A rule for "entry has `perms=0644` but is a program" — needs the source file to know, so it would
    only run with `--root`.
+3. Conditional script bodies: `if … fi` is read straight through, so a step inside a branch is
+   treated as always running. Conservative in the direction of more findings, never fewer.

@@ -55,10 +55,15 @@ class BrokenImageTest(unittest.TestCase):
     def test_exit_code_is_two(self):
         self.assertEqual(self.report.exit_code(), 2)
 
-    def test_errors_are_listed_before_warnings(self):
-        severities = [issue.severity for issue in self.report.sorted_issues()]
-        self.assertEqual(severities[0], "error")
-        self.assertEqual(severities[-1], "warning")
+    def test_issues_are_listed_by_severity_then_line(self):
+        rank = {"error": 0, "warning": 1, "info": 2}
+        issues = self.report.sorted_issues()
+        ranks = [rank[issue.severity] for issue in issues]
+        self.assertEqual(issues[0].severity, "error")
+        self.assertEqual(ranks, sorted(ranks), "errors first, then warnings, then notes")
+        for earlier, later in zip(issues, issues[1:]):
+            if earlier.severity == later.severity:
+                self.assertLessEqual(earlier.line, later.line)
 
 
 class RuleUnitTest(unittest.TestCase):
@@ -121,6 +126,42 @@ class RuleUnitTest(unittest.TestCase):
     def test_no_entries(self):
         report = rules.check(parser.parse("[virtual=x86_64,raw] .bootstrap = {\n startup-x86_64\n PATH=/proc/boot procnto-smp-instr\n}\n"))
         self.assertIn("W041", codes(report))
+
+
+class ConventionTest(unittest.TestCase):
+    def test_perms_without_a_leading_zero_is_a_note_with_a_fix(self):
+        source = (
+            "[virtual=x86_64,raw] .bootstrap = {\n startup-x86_64\n PATH=/proc/boot procnto-smp-instr\n}\n"
+            "libc.so\n[perms=644] /etc/app.conf\n"
+        )
+        report = rules.check(parser.parse(source))
+        notes = [issue for issue in report.issues if issue.code == "W025"]
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0].severity, "info")
+        self.assertIsNotNone(notes[0].fix)
+        self.assertTrue(notes[0].fix.safe)
+        self.assertIn("perms=0644", notes[0].fix.edits[0].text)
+
+    def test_every_issue_has_a_category(self):
+        report = check(BROKEN, root=str(ROOTFS))
+        categories = {issue.category for issue in report.issues}
+        self.assertTrue(categories.issubset({"structure", "image", "script", "boot"}))
+        self.assertIn("image", categories)
+        self.assertIn("boot", categories)
+
+    def test_image_fixes_are_attached_where_they_are_safe_to_apply(self):
+        report = check(BROKEN, root=str(ROOTFS))
+        by_code = {issue.code: issue for issue in report.issues}
+        self.assertIsNotNone(by_code["E020"].fix)
+        self.assertTrue(by_code["E020"].fix.safe)
+        self.assertIsNotNone(by_code["W022"].fix)
+        self.assertFalse(by_code["W030"].fix.safe)
+
+    def test_check_can_skip_the_boot_family(self):
+        report = rules.check(parser.parse_file(str(BROKEN)), root=str(ROOTFS), boot_check=False)
+        self.assertIsNone(report.boot)
+        self.assertNotIn("E102", codes(report))
+        self.assertIn("E020", codes(report))
 
 
 class CliTest(unittest.TestCase):

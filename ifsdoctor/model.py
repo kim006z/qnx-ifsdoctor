@@ -127,6 +127,9 @@ class Buildfile:
     path: str
     sections: List[Section] = field(default_factory=list)
     errors: List["ParseIssue"] = field(default_factory=list)
+    #: The source, line by line, so a fix can edit the real text instead of
+    #: re-serialising the model and losing the author's formatting.
+    lines: List[str] = field(default_factory=list)
 
     # ---- conveniences -------------------------------------------------
     @property
@@ -165,6 +168,35 @@ class ParseIssue:
 
 
 @dataclass
+class Edit:
+    """One text edit a fix would make, anchored to a 1-based source line."""
+
+    line: int
+    action: str                      # replace | delete | insert_before | insert_after
+    text: str = ""
+    note: str = ""
+
+    def as_dict(self) -> Dict[str, object]:
+        return {"line": self.line, "action": self.action, "text": self.text, "note": self.note}
+
+
+@dataclass
+class Fix:
+    """A proposed change to the buildfile for one issue."""
+
+    summary: str
+    edits: List[Edit] = field(default_factory=list)
+    safe: bool = True                # safe = the meaning of the image is unchanged
+
+    def as_dict(self) -> Dict[str, object]:
+        return {
+            "summary": self.summary,
+            "safe": self.safe,
+            "edits": [edit.as_dict() for edit in self.edits],
+        }
+
+
+@dataclass
 class Issue:
     """A finding produced by a rule."""
 
@@ -173,15 +205,21 @@ class Issue:
     message: str
     line: int = 0
     hint: str = ""
+    fix: Optional[Fix] = None
+    category: str = "structure"      # structure | image | script | boot
 
     def as_dict(self) -> Dict[str, object]:
-        return {
+        payload: Dict[str, object] = {
             "code": self.code,
             "severity": self.severity,
+            "category": self.category,
             "message": self.message,
             "line": self.line,
             "hint": self.hint,
         }
+        if self.fix is not None:
+            payload["fix"] = self.fix.as_dict()
+        return payload
 
 
 @dataclass
@@ -211,6 +249,9 @@ class Report:
     issues: List[Issue] = field(default_factory=list)
     nodes: List[ImageNode] = field(default_factory=list)
     total_bytes: int = 0
+    boot: Optional[object] = None    # boot.BootAnalysis, kept loose to avoid a cycle
+    size_limit: int = 0
+    generated_at: str = ""
 
     @property
     def errors(self) -> List[Issue]:
@@ -246,4 +287,6 @@ class Report:
             },
             "issues": [i.as_dict() for i in self.sorted_issues()],
             "image": [n.as_dict() for n in self.nodes],
+            "boot": self.boot.as_dict() if hasattr(self.boot, "as_dict") else None,
+            "generated_at": self.generated_at,
         }

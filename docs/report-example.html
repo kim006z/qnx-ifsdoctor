@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ifsdoctor · broken-gateway.build</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #16191f; --panel-2: #1b1f27; --line: #2a2f39;
+    --ink: #e8e4dc; --dim: #9a958c; --faint: #6f6a63; --amber: #e9b25f;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --serif: "Iowan Old Style", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans);
+         -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1120px; margin: 0 auto; padding: 34px 26px 60px; }
+  header.head { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap;
+                 border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+  header.head h1 { font-family: var(--serif); font-weight: 500; font-size: 2rem; margin: 0; letter-spacing: -0.01em; }
+  header.head h1 span { color: var(--amber); }
+  header.head .sub { color: var(--dim); font-size: 0.9rem; font-family: var(--serif); font-style: italic; }
+  header.head .stamp { margin-left: auto; font-family: var(--mono); font-size: 0.7rem; color: var(--faint); text-align: right; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 22px 0 30px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+  .card-label { font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+  .card-value { font-family: var(--mono); font-size: 1.6rem; }
+  .card-note { font-size: 0.72rem; color: var(--faint); }
+  section { margin: 34px 0; }
+  section > h2 { font-family: var(--serif); font-weight: 500; font-size: 1.16rem; margin: 0 0 4px; }
+  section > .lead { color: var(--dim); font-size: 0.86rem; margin: 0 0 14px; max-width: 70ch; line-height: 1.5; }
+  .muted { color: var(--faint); font-size: 0.8rem; }
+  .timeline { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 10px 14px; }
+  .tl-row { display: grid; grid-template-columns: 160px 1fr 70px 110px; gap: 10px; align-items: center; padding: 4px 0; }
+  .tl-name { font-family: var(--mono); font-size: 0.76rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl-track { position: relative; height: 14px; background: #12151a; border: 1px solid #232830; border-radius: 6px; overflow: hidden; }
+  .tl-bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; opacity: 0.85; }
+  .tl-bar.bad { box-shadow: inset 0 0 0 1.5px #e5796a; }
+  .tl-ms { font-family: var(--mono); font-size: 0.72rem; color: var(--dim); text-align: right; }
+  .tl-role { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; }
+  .graph { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .graph .role { font-family: var(--mono); font-size: 10px; fill: var(--faint); letter-spacing: 0.1em; text-transform: uppercase; }
+  .graph .node { font-family: var(--mono); font-size: 11px; fill: var(--ink); text-anchor: middle; }
+  .graph .line { font-family: var(--mono); font-size: 8.5px; fill: var(--faint); text-anchor: middle; letter-spacing: 0.06em; }
+  .composition { display: grid; gap: 7px; margin-bottom: 14px; }
+  .comp-row { display: grid; grid-template-columns: 130px 1fr 80px; gap: 10px; align-items: center; font-size: 0.82rem; }
+  .comp-track { height: 10px; background: #12151a; border: 1px solid #232830; border-radius: 5px; overflow: hidden; }
+  .comp-track i { display: block; height: 100%; }
+  .comp-size { font-family: var(--mono); font-size: 0.74rem; color: var(--dim); text-align: right; }
+  table.plain { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  table.plain th { text-align: left; font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.12em;
+                    text-transform: uppercase; color: var(--faint); border-bottom: 1px solid var(--line); padding: 6px 4px; }
+  table.plain td { border-bottom: 1px solid #20242c; padding: 6px 4px; }
+  table.plain td.num { text-align: right; font-family: var(--mono); color: var(--dim); }
+  code { font-family: var(--mono); font-size: 0.92em; color: #d9c9a8; }
+  .issue { background: var(--panel); border: 1px solid var(--line); border-left-width: 3px; border-radius: 10px;
+            padding: 12px 14px; margin-bottom: 9px; }
+  .issue.sev-error { border-left-color: #e5796a; }
+  .issue.sev-warning { border-left-color: #e9b25f; }
+  .issue.sev-info { border-left-color: #7aa9e5; }
+  .issue header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge { font-family: var(--mono); font-size: 0.7rem; border: 1px solid; border-radius: 5px; padding: 1px 6px; }
+  .sev { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .where, .cat { font-family: var(--mono); font-size: 0.66rem; color: var(--faint); }
+  .cat { margin-left: auto; letter-spacing: 0.1em; text-transform: uppercase; }
+  .msg { margin: 7px 0 4px; font-size: 0.92rem; line-height: 1.45; }
+  .hint { margin: 0; color: var(--dim); font-size: 0.82rem; line-height: 1.5; }
+  .fix { margin-top: 8px; border-top: 1px dashed #2a2f39; padding-top: 7px; }
+  .fix summary { cursor: pointer; font-family: var(--mono); font-size: 0.72rem; color: var(--amber); }
+  .fix ul { margin: 7px 0 0; padding-left: 18px; font-size: 0.78rem; color: var(--dim); }
+  .fix li { margin: 3px 0; }
+  .tag { font-size: 0.6rem; border-radius: 4px; padding: 1px 5px; margin-left: 5px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .tag.ok { background: rgba(111,191,159,0.16); color: #6fbf9f; }
+  .tag.warn { background: rgba(233,178,95,0.14); color: var(--amber); }
+  .clean { background: rgba(111,191,159,0.08); border: 1px solid rgba(111,191,159,0.3); border-radius: 10px;
+            padding: 16px; color: #9fd2b7; }
+  footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--faint);
+            font-size: 0.74rem; display: flex; gap: 16px; flex-wrap: wrap; }
+  @media (max-width: 720px) {
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .tl-row { grid-template-columns: 110px 1fr 54px; }
+    .tl-role { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <h1>ifs<span>doctor</span></h1>
+    <span class="sub">static review of a QNX 8.0 boot image buildfile</span>
+    <span class="stamp">broken-gateway.build<br>2026-12-12T03:17:07+00:00</span>
+  </header>
+
+  <div class="cards"><div class="card"><span class="card-label">errors</span><span class="card-value">4</span><span class="card-note">must fix before boot</span></div><div class="card"><span class="card-label">warnings</span><span class="card-value">7</span><span class="card-note">likely boot failures</span></div><div class="card"><span class="card-label">notes</span><span class="card-value">1</span><span class="card-note">worth a look</span></div><div class="card"><span class="card-label">image entries</span><span class="card-value">10</span><span class="card-note">18 B measured</span></div></div>
+
+  <section>
+    <h2>Boot order</h2>
+    <p class="lead">Every executable line of the script section, in the order mkifs runs it. The bar shows the
+    estimated cost of the step; a red outline marks a step with an error finding.</p>
+    <div class="timeline"><div class="tl-row"><span class="tl-name" title="line 16: devc-ser8250 -u1 0x3f8,4">devc-ser8250</span><span class="tl-track"><i class="tl-bar" style="left:9.82%;width:8.04%;background:#7fb3d5"></i></span><span class="tl-ms">400 ms</span><span class="tl-role" style="color:#7fb3d5">serial driver</span></div><div class="tl-row"><span class="tl-name" title="line 17: reopen /dev/ser1">reopen</span><span class="tl-track"><i class="tl-bar" style="left:17.86%;width:0.89%;background:#8a8f98"></i></span><span class="tl-ms">420 ms</span><span class="tl-role" style="color:#8a8f98">reopen</span></div><div class="tl-row"><span class="tl-name" title="line 20: dhcpcd">dhcpcd</span><span class="tl-track"><i class="tl-bar bad" style="left:18.75%;width:40.18%;background:#d9a066"></i></span><span class="tl-ms">1320 ms</span><span class="tl-role" style="color:#d9a066">dhcp</span></div><div class="tl-row"><span class="tl-name" title="line 23: io-sock -m phy">io-sock</span><span class="tl-track"><i class="tl-bar" style="left:58.93%;width:11.61%;background:#6fa8dc"></i></span><span class="tl-ms">1580 ms</span><span class="tl-role" style="color:#6fa8dc">network stack</span></div><div class="tl-row"><span class="tl-name" title="line 25: devb-eide blk">devb-eide</span><span class="tl-track"><i class="tl-bar" style="left:70.54%;width:18.75%;background:#6fbf9f"></i></span><span class="tl-ms">2000 ms</span><span class="tl-role" style="color:#6fbf9f">storage driver</span></div><div class="tl-row"><span class="tl-name" title="line 26: mount -T io-blk /dev/hd0t179 /data">mount</span><span class="tl-track"><i class="tl-bar" style="left:89.29%;width:5.36%;background:#d98a7a"></i></span><span class="tl-ms">2120 ms</span><span class="tl-role" style="color:#d98a7a">mount</span></div><div class="tl-row"><span class="tl-name" title="line 28: /proc/boot/gatewayd">gatewayd</span><span class="tl-track"><i class="tl-bar" style="left:94.64%;width:5.36%;background:#a8b8c8"></i></span><span class="tl-ms">2240 ms</span><span class="tl-role" style="color:#a8b8c8">service</span></div></div><p class="muted">Estimated from step types only (2240 ms total). Real hardware adds driver init and device discovery; the order is what matters here.</p>
+  </section>
+
+  <section>
+    <h2>Service dependencies</h2>
+    <p class="lead">What each step needs, and which earlier step provided it. This is the diagram to read when a
+    board boots to a blank console: the first arrow that points nowhere is the failure.</p>
+    <svg viewBox="0 0 1044 494" class="graph" role="img" aria-label="Service dependency graph for examples/broken-gateway.build"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8f8a82"/></marker></defs><text x="14" y="56" class="role">serial driver</text><text x="14" y="118" class="role">storage driver</text><text x="14" y="180" class="role">network stack</text><text x="14" y="242" class="role">dhcp</text><text x="14" y="304" class="role">mount</text><text x="14" y="366" class="role">service</text><text x="14" y="428" class="role">reopen</text><path d="M 132.0 52 C 153.66666666666669 52, 153.66666666666669 424, 175.33333333333334 424" fill="none" stroke="#8f8a82" stroke-opacity="0.55" stroke-width="1.3" marker-end="url(#arrow)"/><path d="M 574.0 176 C 448.33333333333337 176, 448.33333333333337 238, 322.6666666666667 238" fill="none" stroke="#8f8a82" stroke-opacity="0.55" stroke-width="1.3" marker-end="url(#arrow)"/><path d="M 721.3333333333334 114 C 743.0 114, 743.0 300, 764.6666666666667 300" fill="none" stroke="#8f8a82" stroke-opacity="0.55" stroke-width="1.3" marker-end="url(#arrow)"/><g><rect x="28.0" y="37" width="104" height="30" rx="8" fill="#1d2027" stroke="#7fb3d5" stroke-width="1.1"/><text x="80.0" y="56" class="node">devc-ser8250</text><text x="80.0" y="78" class="line">L16</text></g><g><rect x="175.33333333333334" y="409" width="104" height="30" rx="8" fill="#1d2027" stroke="#8a8f98" stroke-width="1.1"/><text x="227.33333333333334" y="428" class="node">reopen</text><text x="227.33333333333334" y="450" class="line">L17</text></g><g><rect x="322.6666666666667" y="223" width="104" height="30" rx="8" fill="#1d2027" stroke="#e5796a" stroke-width="2"/><text x="374.6666666666667" y="242" class="node">dhcpcd</text><text x="374.6666666666667" y="264" class="line">L20</text></g><g><rect x="470.0" y="161" width="104" height="30" rx="8" fill="#1d2027" stroke="#6fa8dc" stroke-width="1.1"/><text x="522.0" y="180" class="node">io-sock</text><text x="522.0" y="202" class="line">L23</text></g><g><rect x="617.3333333333334" y="99" width="104" height="30" rx="8" fill="#1d2027" stroke="#6fbf9f" stroke-width="1.1"/><text x="669.3333333333334" y="118" class="node">devb-eide</text><text x="669.3333333333334" y="140" class="line">L25</text></g><g><rect x="764.6666666666667" y="285" width="104" height="30" rx="8" fill="#1d2027" stroke="#d98a7a" stroke-width="1.1"/><text x="816.6666666666667" y="304" class="node">mount</text><text x="816.6666666666667" y="326" class="line">L26</text></g><g><rect x="912.0" y="347" width="104" height="30" rx="8" fill="#1d2027" stroke="#a8b8c8" stroke-width="1.1"/><text x="964.0" y="366" class="node">gatewayd</text><text x="964.0" y="388" class="line">L28</text></g></svg><p class="muted">An arrow means the step consumes something an earlier step provides (a device node, the network stack). A red outline marks a step the rules found broken.</p>
+  </section>
+
+  <section>
+    <h2>What is in the image</h2>
+    <p class="lead">Sizes measured from the files the buildfile pulls in with <code>--root</code>. Boot image
+    size is a budget on most boards; the split usually matters more than the total.</p>
+    <div class="composition"><div class="comp-row"><span>libraries</span><span class="comp-track"><i style="width:0.0%;background:#6fa8dc"></i></span><span class="comp-size">0 B</span></div><div class="comp-row"><span>programs</span><span class="comp-track"><i style="width:22.2%;background:#6fbf9f"></i></span><span class="comp-size">4 B</span></div><div class="comp-row"><span>config &amp; data</span><span class="comp-track"><i style="width:77.8%;background:#d9a066"></i></span><span class="comp-size">14 B</span></div></div><table class="plain"><thead><tr><th>largest entries</th><th class="num">size</th></tr></thead><tbody><tr><td><code>/etc/gateway.conf</code></td><td class="num">14 B</td></tr><tr><td><code>/proc/boot/gatewayd</code></td><td class="num">4 B</td></tr><tr><td><code>/proc/boot/gatewayd</code></td><td class="num">0 B</td></tr><tr><td><code>/proc/boot/devc-ser8250</code></td><td class="num">0 B</td></tr><tr><td><code>/proc/boot/devb-eide</code></td><td class="num">0 B</td></tr><tr><td><code>/proc/boot/io-sock</code></td><td class="num">0 B</td></tr></tbody></table>
+  </section>
+
+  <section>
+    <h2>Findings</h2>
+    <p class="lead">4 error(s), 7 warning(s), 1 note(s),
+    in the order they would bite.</p>
+    <article class="issue sev-error"><header><span class="badge" style="border-color:#e5796a;color:#e5796a">E012</span><span class="sev" style="color:#e5796a">error</span><span class="where">line 12</span><span class="cat">structure</span></header><p class="msg">the first line of .bootstrap runs `procnto-smp-instr`, not a startup-* image</p><p class="hint">The first program in .bootstrap must be the board startup (startup-x86_64, startup-imx8...) followed by the kernel.</p></article><article class="issue sev-error"><header><span class="badge" style="border-color:#e5796a;color:#e5796a">E102</span><span class="sev" style="color:#e5796a">error</span><span class="where">line 20</span><span class="cat">boot</span></header><p class="msg">`dhcpcd` runs before the network stack is started</p><p class="hint">Start io-sock (or io-pkt) first. Without the stack there is no /dev/socket and the command exits at boot with &#x27;no such device&#x27;.</p></article><article class="issue sev-error"><header><span class="badge" style="border-color:#e5796a;color:#e5796a">E024</span><span class="sev" style="color:#e5796a">error</span><span class="where">line 36</span><span class="cat">image</span></header><p class="msg">source file `build/gatewayd` for /proc/boot/gatewayd is not on disk under examples/root</p><p class="hint">mkifs fails on a missing source; fix the path or the working directory.</p></article><article class="issue sev-error"><header><span class="badge" style="border-color:#e5796a;color:#e5796a">E020</span><span class="sev" style="color:#e5796a">error</span><span class="where">line 37</span><span class="cat">image</span></header><p class="msg">duplicate image path /proc/boot/gatewayd (already added on line 36)</p><p class="hint">mkifs keeps the last one; delete the earlier entry if that is not intended.</p><details class="fix"><summary>fix: delete the earlier /proc/boot/gatewayd entry on line 36 <span class="tag ok">safe</span></summary><ul><li><code>delete</code> line 36 <span class="muted">— the later entry for the same path wins in mkifs</span></li></ul></details></article><article class="issue sev-warning"><header><span class="badge" style="border-color:#e9b25f;color:#e9b25f">W031</span><span class="sev" style="color:#e9b25f">warning</span><span class="where">line 20</span><span class="cat">script</span></header><p class="msg">boot script runs `dhcpcd`, but the image does not contain it</p><p class="hint">Add the program to the buildfile, or drop the line if it is handled elsewhere.</p></article><article class="issue sev-warning"><header><span class="badge" style="border-color:#e9b25f;color:#e9b25f">W116</span><span class="sev" style="color:#e9b25f">warning</span><span class="where">line 23</span><span class="cat">boot</span></header><p class="msg">`io-sock -m phy` loads the phy module, but the image has no devnp-* driver</p><p class="hint">Add the network driver for the board (e.g. `devnp-e1000.so`) and load it after the stack, or the stack comes up with no interface.</p></article><article class="issue sev-warning"><header><span class="badge" style="border-color:#e9b25f;color:#e9b25f">W103</span><span class="sev" style="color:#e9b25f">warning</span><span class="where">line 26</span><span class="cat">boot</span></header><p class="msg">mount of /dev/hd0t179 runs without a preceding `waitfor` on the device</p><p class="hint">Insert `waitfor /dev/hd0t179` after the storage driver: mkifs does not wait for the driver to publish its node, and a mount that races the driver is the classic intermittent boot failure.</p><details class="fix"><summary>fix: wait for /dev/hd0t179 before mounting it <span class="tag ok">safe</span></summary><ul><li><code>insert before</code> line 26: <code>    waitfor /dev/hd0t179</code> <span class="muted">— mkifs does not wait for a driver to publish its device node</span></li></ul></details></article><article class="issue sev-warning"><header><span class="badge" style="border-color:#e9b25f;color:#e9b25f">W112</span><span class="sev" style="color:#e9b25f">warning</span><span class="where">line 26</span><span class="cat">boot</span></header><p class="msg">mount point /data is not created by this image</p><p class="hint">Add the directory to the buildfile (a file under it, or an explicit entry) so the mount has somewhere to land.</p></article><article class="issue sev-warning"><header><span class="badge" style="border-color:#e9b25f;color:#e9b25f">W023</span><span class="sev" style="color:#e9b25f">warning</span><span class="where">line 32</span><span class="cat">image</span></header><p class="msg">symlink /var/log points at /proc/boot/logs, which the image does not contain</p><p class="hint">Add the target file to the buildfile or point the link somewhere that exists.</p></article><article class="issue sev-warning"><header><span class="badge" style="border-color:#e9b25f;color:#e9b25f">W022</span><span class="sev" style="color:#e9b25f">warning</span><span class="where">line 33</span><span class="cat">image</span></header><p class="msg">symlink /usr/lib/ldqnx.so.2 points at relative target `../../proc/boot/libc.so.4`</p><p class="hint">Link targets inside an image are absolute, e.g. /dev/ser1.</p><details class="fix"><summary>fix: resolve the link target to /proc/boot/libc.so.4 <span class="tag ok">safe</span></summary><ul><li><code>replace</code> line 33: <code>[type=link] /usr/lib/ldqnx.so.2 = /proc/boot/libc.so.4</code> <span class="muted">— resolve the link target to /proc/boot/libc.so.4</span></li></ul></details></article><article class="issue sev-warning"><header><span class="badge" style="border-color:#e9b25f;color:#e9b25f">W030</span><span class="sev" style="color:#e9b25f">warning</span><span class="where">line 39</span><span class="cat">image</span></header><p class="msg">the image contains programs but no libc: dynamically linked QNX programs will not start</p><p class="hint">Add `libc.so` (mkifs resolves it from the QNX SDP) unless every program is statically linked.</p><details class="fix"><summary>fix: add `libc.so` to the image (resolved from the QNX SDP) <span class="tag warn">needs review</span></summary><ul><li><code>insert after</code> line 42: <code>libc.so</code> <span class="muted">— dynamically linked programs need libc in /proc/boot</span></li></ul></details></article><article class="issue sev-info"><header><span class="badge" style="border-color:#7aa9e5;color:#7aa9e5">W025</span><span class="sev" style="color:#7aa9e5">note</span><span class="where">line 35</span><span class="cat">image</span></header><p class="msg">perms `644` on /etc/gateway.conf is octal but written without the leading zero</p><p class="hint">`perms=0644` matches how mkifs and ls print the mode.</p><details class="fix"><summary>fix: write the mode with its leading zero: perms=0644 <span class="tag ok">safe</span></summary><ul><li><code>replace</code> line 35: <code>[perms=0644] /etc/gateway.conf = config/gateway.conf</code> <span class="muted">— write the mode with its leading zero: perms=0644</span></li></ul></details></article>
+  </section>
+
+  <footer>
+    <span>ifsdoctor · static analysis of the buildfile only — nothing here was run on a QNX target.</span>
+    <span>boot timings are estimates from step types.</span>
+  </footer>
+</div>
+</body>
+</html>
