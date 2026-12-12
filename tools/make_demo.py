@@ -133,22 +133,39 @@ def parse_ansi(text: str) -> List[List[Tuple[str, Tuple[int, int, int]]]]:
     return [wrapped for line in out for wrapped in wrap_line(line, MAX_COLUMNS)]
 
 
+def _merge(chars: List[Tuple[str, Tuple[int, int, int]]]) -> List[Tuple[str, Tuple[int, int, int]]]:
+    """Group consecutive characters of the same colour back into runs."""
+    merged: List[Tuple[str, Tuple[int, int, int]]] = []
+    for char, colour in chars:
+        if merged and merged[-1][1] == colour:
+            merged[-1] = (merged[-1][0] + char, colour)
+        else:
+            merged.append((char, colour))
+    return merged
+
+
 def wrap_line(line: List[Tuple[str, Tuple[int, int, int]]], columns: int) -> List[List[Tuple[str, Tuple[int, int, int]]]]:
-    """Re-flow one styled line into several lines of at most `columns` characters."""
-    rows: List[List[Tuple[str, Tuple[int, int, int]]]] = [[]]
-    used = 0
-    for chunk, colour in line:
-        remaining = chunk
-        while remaining:
-            space = columns - used
-            if space <= 0:
-                rows.append([("  ", DIM)])
-                used = 2
-                continue
-            piece, remaining = remaining[:space], remaining[space:]
-            rows[-1].append((piece, colour))
-            used += len(piece)
-    return rows
+    """Word-wrap one styled line, breaking at spaces when there is one."""
+    chars = [(char, colour) for chunk, colour in line for char in chunk]
+    rows: List[List[Tuple[str, Tuple[int, int, int]]]] = []
+    while chars:
+        if len(chars) <= columns:
+            rows.append(_merge(chars))
+            break
+        window = chars[:columns]
+        cut = None
+        for index in range(len(window) - 1, 0, -1):
+            if window[index][0] == " ":
+                cut = index
+                break
+        if cut is None:
+            cut = columns
+        rows.append(_merge(chars[:cut]))
+        rest = chars[cut:]
+        while rest and rest[0][0] == " ":
+            rest = rest[1:]
+        chars = rest
+    return rows or [[]]
 
 
 def draw_chrome(draw: ImageDraw.ImageDraw, title: str) -> None:
@@ -267,10 +284,11 @@ def main(argv: Optional[List[str]] = None) -> int:
               pause_after=8.0, per_line=2),
         Scene("run", caption="--html writes one self-contained report: no JS, no network",
               command=["sh", "-c",
-                       "python3 -m ifsdoctor examples/broken-gateway.build --root examples/root "
-                       "--html /tmp/ifsdoctor-report.html --no-color | tail -3 && "
-                       "ls -l /tmp/ifsdoctor-report.html | awk '{print $5\" bytes\"}'"],
-              pause_after=3.0),
+                       "python3 -u -m ifsdoctor examples/broken-gateway.build --root examples/root "
+                       "--html /tmp/ifsdoctor-report.html --quiet; code=$?; "
+                       "ls -l /tmp/ifsdoctor-report.html | awk '{print $5 \" bytes\"}'; "
+                       "echo \"report written, analysis exit $code\"; exit $code"],
+              pause_after=3.5),
         Scene("image", image=REPORT_TOP, caption="The report: boot timeline, then the service dependency graph",
               pause_after=6.5),
         Scene("image", image=REPORT_FINDINGS, caption="…and every finding with the edit it proposes",
