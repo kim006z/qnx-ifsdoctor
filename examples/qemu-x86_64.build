@@ -1,0 +1,34 @@
+# QEMU x86_64 image for a headless sensor gateway.
+# Structure follows the QNX 8.0 "Building Embedded Systems" buildfile layout:
+# a .bootstrap section (startup + kernel), a boot script, then the files that
+# make up /proc/boot.
+
+[virtual=x86_64,raw] .bootstrap = {
+    startup-x86_64 -m 1G
+    PATH=/proc/boot procnto-smp-instr
+}
+
+[+script] .script = {
+    # serial console first, so the rest of the boot can talk
+    devc-ser8250 -u1 0x3f8,4
+    reopen /dev/ser1
+
+    # network
+    io-pkt-v6-hc -d e1000
+    ifconfig en0 10.0.2.15/24 up
+
+    # the application
+    /proc/boot/sensord -c /etc/sensord.conf
+}
+
+[type=link] /dev/console = /dev/ser1
+[type=link] /tmp = /dev/shmem
+
+[perms=0644] /etc/sensord.conf = config/sensord.conf
+[perms=0755] /proc/boot/sensord = build/sensord
+
+ifconfig
+libc.so
+libsocket.so
+devc-ser8250
+io-pkt-v6-hc

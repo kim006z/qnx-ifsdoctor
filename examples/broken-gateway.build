@@ -1,0 +1,23 @@
+# A deliberately broken image, kept as a fixture: every finding here is one
+# that costs a boot cycle on real hardware if mkifs is allowed to build it.
+
+[virtual=x86_64,raw] .bootstrap = {
+    procnto-smp-instr
+}
+
+[+script] .script = {
+    devc-ser8250 -u1 0x3f8,4
+    reopen /dev/ser1
+    io-pkt-v6-hc -d e1000
+    /proc/boot/gatewayd
+}
+
+[type=link] /dev/console = /dev/ser1
+[type=link] /var/log = /proc/boot/logs
+[type=link] /usr/lib/ldqnx.so.2 = ../../proc/boot/libc.so.4
+
+[perms=644] /etc/gateway.conf = config/gateway.conf
+[perms=0755] /proc/boot/gatewayd = build/gatewayd
+[perms=0755] /proc/boot/gatewayd = build/gatewayd.old
+
+devc-ser8250
